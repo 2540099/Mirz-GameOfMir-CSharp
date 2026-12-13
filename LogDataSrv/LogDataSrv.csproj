@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 跨平台：去掉 WinForms 与 net9.0-windows，Windows / Linux 同一份代码 -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <RootNamespace>LogDataSrv</RootNamespace>
+    <AssemblyName>LogDataServer</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- 图标只对 Windows 产物有意义，Linux 发布时忽略，不影响构建 -->
+    <ApplicationIcon>Icon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+</Project>

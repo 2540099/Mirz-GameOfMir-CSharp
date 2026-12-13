@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M2 控制台 · 指挥中心</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230A0E11'/%3E%3Cpath d='M16 5l9 6v10l-9 6-9-6V11z' fill='none' stroke='%2338A9C2' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%2338A9C2'/%3E%3C/svg%3E">
+<style>
+/* ===== 遥测控制台令牌 ===== */
+:root{
+  --bg:#0A0E11; --bg2:#0F151A; --bg3:#131B21;
+  --line:#1C272F; --line2:#25333D;
+  --text:#DCEDF0; --text2:#8CA3AC; --textdim:#586A73;
+  --acc:#38A9C2; --acc-soft:rgba(56,169,194,.10);
+  --ok:#39A97C; --warn:#CFA03C; --err:#D25A44; --slate:#6C8CA3;
+  --ui:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;
+  --mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.6 var(--ui);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#22303A;border:2px solid var(--bg)}
+::-webkit-scrollbar-track{background:var(--bg)}
+
+/* ===== 顶栏 ===== */
+.top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 12px;
+  background:linear-gradient(180deg,#0D141A,#0A0E11);border-bottom:1px solid var(--line)}
+.mark{flex:0 0 auto;width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--line2);background:var(--acc-soft)}
+.mark svg{width:18px;height:18px;stroke:var(--acc);fill:none;stroke-width:1.8}
+.brand{min-width:0;line-height:1.25}
+.brand b{display:block;font:600 15px/1.25 var(--ui);letter-spacing:.04em;white-space:nowrap}
+.brand small{display:block;font:10px/1.3 var(--mono);color:var(--textdim);letter-spacing:.10em;white-space:nowrap}
+.kpis{display:none;flex:1 1 auto;gap:6px;overflow:hidden}
+.kpi{display:flex;align-items:baseline;gap:6px;padding:3px 9px;border:1px solid var(--line);background:#0C1217;white-space:nowrap}
+.kpi span{font:10px/1 var(--mono);color:var(--textdim);letter-spacing:.06em}
+.kpi b{font:600 14px/1 var(--mono);color:var(--text);font-variant-numeric:tabular-nums}
+.kpi.alert{border-color:#4A2B24;background:#160E0C}
+.kpi.alert b{color:var(--err)}
+.top-right{display:flex;align-items:center;gap:6px;margin-left:auto;font:11px/1 var(--mono);color:var(--text2)}
+.live{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid var(--line);background:#0C1217;white-space:nowrap}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(57,169,124,.55);animation:pulse 2.2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 6px rgba(57,169,124,0)}100%{box-shadow:0 0 0 0 rgba(57,169,124,0)}}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+.dot.warn{background:var(--warn)} .dot.err{background:var(--err)} .dot.slate{background:var(--slate)}
+.dot.acc{background:var(--acc)}
+
+/* ===== 侧栏 / 窄屏标签 ===== */
+.shell{display:block}
+.nav{position:sticky;top:58px;z-index:30;display:flex;gap:2px;padding:5px 8px;overflow-x:auto;
+  background:#0C1217;border-bottom:1px solid var(--line);scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav .grp{display:none}
+.nav button{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:7px 10px;background:none;
+  border:1px solid transparent;color:var(--text2);cursor:pointer;white-space:nowrap;font-size:13px}
+.nav button svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round}
+.nav button[aria-current="true"]{color:var(--text);background:var(--acc-soft);border-color:#23424D}
+.nav button:hover{color:var(--text)}
+section.view{display:none;padding:14px 12px 56px}
+section.view[data-on="1"]{display:block}
+
+/* ===== 面板 ===== */
+.wrap{max-width:1420px;margin:0 auto}
+.panel{position:relative;background:var(--bg2);border:1px solid var(--line);padding:0}
+.panel::before,.panel::after{content:"";position:absolute;width:7px;height:7px;border:1px solid var(--acc);opacity:.5}
+.panel::before{left:-1px;top:-1px;border-right:none;border-bottom:none}
+.panel::after{right:-1px;bottom:-1px;border-left:none;border-top:none}
+.panel-h{display:flex;align-items:center;gap:8px;padding:9px 11px;border-bottom:1px solid var(--line)}
+.panel-h i{width:2px;height:12px;background:var(--acc);display:block;flex:0 0 auto}
+.panel-h h3{font:600 13px/1.3 var(--ui);margin:0;letter-spacing:.04em}
+.panel-h .tag{margin-left:auto;font:11px var(--mono);color:var(--textdim)}
+.panel-b{padding:11px}
+.grid{display:grid;gap:10px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:5px 11px;
+  border:1px solid var(--line2);background:#111920;color:var(--text);cursor:pointer;transition:border-color .12s,background .12s}
+.btn:hover{border-color:#33505D;background:#16212A}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--acc);border-color:var(--acc);color:#04161B;font-weight:600}
+.btn-primary:hover{background:#4BBAD2;border-color:#4BBAD2}
+.btn-danger{color:#E8B3A8;border-color:#4B2C26;background:#140D0B}
+.btn-danger:hover{background:#1D120F;border-color:#7A3F32}
+.btn-ghost{background:none;border-color:transparent;color:var(--acc);padding:2px 5px;min-height:26px}
+.btn-ghost:hover{background:var(--acc-soft);border-color:transparent}
+.btn-sm{min-height:26px;font-size:12px;padding:2px 8px}
+.chip{min-height:28px;padding:3px 10px;border:1px solid var(--line2);background:#0C1217;color:var(--text2);cursor:pointer;font-size:12px}
+.chip[aria-pressed="true"]{border-color:var(--acc);color:var(--acc);background:var(--acc-soft)}
+label.fld{display:block}
+label.fld span{display:block;font-size:12px;color:var(--text2);margin-bottom:4px}
+input[type=text],input[type=search],textarea,select{width:100%;min-height:34px;padding:6px 9px;background:#070C10;
+  border:1px solid var(--line2);font-size:16px;color:var(--text)}
+textarea{min-height:88px;resize:vertical;font-size:14px;line-height:1.6}
+input::placeholder,textarea::placeholder{color:#465761}
+input:focus,textarea:focus,select:focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 1px var(--acc-soft)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.hint{font-size:12px;color:var(--textdim)}
+
+/* ===== 指标 ===== */
+.metrics{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);background:#0C1217}
+.metric{padding:10px 12px;border-bottom:1px solid var(--line)}
+.metric:nth-child(2n){border-left:1px solid var(--line)}
+.metric .k{display:flex;align-items:center;gap:5px;font:11px/1.4 var(--mono);color:var(--textdim);letter-spacing:.06em}
+.metric .v{font:600 24px/1.15 var(--mono);margin-top:3px;letter-spacing:-.02em}
+.metric .v small{font:400 11px/1 var(--mono);color:var(--textdim);margin-left:3px}
+.metric .s{font-size:11px;color:var(--textdim);margin-top:2px}
+
+/* ===== 仪表环 ===== */
+.gauges{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gauge{background:#0C1217;border:1px solid var(--line);padding:8px 6px 10px;text-align:center}
+.gauge svg{width:100%;height:auto;max-width:150px;display:block;margin:0 auto}
+.gauge .lab{font:11px/1.4 var(--mono);color:var(--textdim);letter-spacing:.06em}
+
+/* ===== 图表 ===== */
+.chart{background:#0C1217;border:1px solid var(--line);padding:4px}
+.chart svg{display:block;width:100%;height:auto}
+.clabel{display:flex;gap:12px;flex-wrap:wrap;padding:6px 2px 2px;font:11px var(--mono);color:var(--textdim)}
+.clabel i{display:inline-block;width:12px;height:2px;margin-right:5px;vertical-align:3px}
+
+/* ===== 表 ===== */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;table-layout:fixed;min-width:620px}
+th{font:11px/1.4 var(--mono);font-weight:400;color:var(--textdim);text-align:left;padding:8px 9px;
+  border-bottom:1px solid var(--line);letter-spacing:.04em;white-space:nowrap;background:#0C1217}
+td{padding:8px 9px;border-bottom:1px solid #16202A;font-size:13px;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tbody tr:hover td{background:#101A21}
+tbody tr:last-child td{border-bottom:none}
+td.name{font-weight:600;color:var(--text)}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--text2)}
+td.acc{font-family:var(--mono);color:var(--acc)}
+.job{padding:0 5px;border:1px solid var(--line2);font-size:11px;color:var(--text2)}
+.state{display:inline-flex;align-items:center;gap:5px;font-size:12px}
+.state.ok{color:var(--ok)} .state.warn{color:var(--warn)} .state.err{color:var(--err)} .state.slate{color:var(--slate)}
+.empty{padding:30px 12px;text-align:center;color:var(--textdim);font-size:13px}
+.sortbar{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--textdim)}
+.sortbar select{width:auto;min-height:28px;padding:2px 6px;font-size:12px}
+
+/* ===== 分布条 ===== */
+.bars{display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:76px 1fr 40px;gap:8px;align-items:center;font-size:12px}
+.bar span{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar em{display:block;height:6px;background:#16222B;position:relative}
+.bar em i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#256A7A,var(--acc));width:0}
+.bar b{font:12px var(--mono);color:var(--text2);text-align:right}
+
+/* ===== 进程 ===== */
+.proc{display:flex;align-items:center;gap:9px;padding:8px 11px;border-bottom:1px solid #16202A}
+.proc:last-child{border-bottom:none}
+.proc .nm{flex:1;min-width:0}
+.proc .nm b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proc .nm small{font:11px var(--mono);color:var(--textdim)}
+.proc .met{font:11px/1.5 var(--mono);color:var(--text2);text-align:right;white-space:nowrap}
+.proc .met span{display:block;color:var(--textdim)}
+
+/* ===== 日志 ===== */
+.logbox{max-height:420px;overflow-y:auto;font-family:var(--mono);font-size:12px;line-height:1.85;background:#070C10}
+.logrow{display:flex;gap:9px;padding:2px 10px;align-items:baseline;border-bottom:1px solid #121B23}
+.logrow .t{color:var(--textdim);flex:0 0 auto}
+.logrow .lv{flex:0 0 auto;font-size:11px;padding:0 4px;color:var(--slate);background:rgba(108,140,163,.12)}
+.lv.i{color:var(--slate)} .lv.w{color:var(--warn);background:rgba(207,160,60,.12)} .lv.e{color:var(--err);background:rgba(210,90,68,.12)}
+.logrow .src{flex:0 0 auto;color:var(--textdim)}
+.logrow .msg{color:var(--text2);min-width:0;overflow-wrap:anywhere}
+.logrow .msg b{color:var(--text);font-weight:600}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px 11px;border-bottom:1px solid var(--line)}
+.toolbar .grow{flex:1 1 170px;min-width:0}
+.toolbar .grow input{min-height:31px}
+
+/* ===== 运营 ===== */
+.form-grid{display:grid;gap:9px}
+.actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.task{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #16202A}
+.task:last-child{border-bottom:none}
+.task b{font-size:13px;font-weight:600;display:block}
+.task small{font:11px var(--mono);color:var(--textdim)}
+.tprog{grid-column:1/-1;height:3px;background:#16222B;overflow:hidden;display:none}
+.tprog.on{display:block}
+.tprog i{display:block;height:100%;width:0;background:var(--acc);transition:width .18s linear}
+.ips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ip{padding:2px 8px;border:1px solid #3A2C22;background:#140F0C;font:11px var(--mono);color:#D9B48F;display:inline-flex;align-items:center;gap:6px}
+.ip button{background:none;border:none;color:#A8805F;cursor:pointer;padding:0;font-size:12px;line-height:1}
+.ip button:hover{color:var(--err)}
+
+/* ===== 抽屉 ===== */
+.scrim2{position:fixed;inset:0;z-index:50;background:rgba(4,8,10,.55);display:none}
+.scrim2[data-on="1"]{display:block}
+.drawer{position:fixed;z-index:51;right:0;top:0;bottom:0;width:min(380px,100%);background:var(--bg2);
+  border-left:1px solid var(--line2);transform:translateX(102%);transition:transform .18s ease;display:flex;flex-direction:column}
+.drawer[data-on="1"]{transform:none}
+.drawer-h{display:flex;align-items:center;gap:8px;padding:11px 13px;border-bottom:1px solid var(--line)}
+.drawer-h h3{margin:0;font:600 14px var(--ui)}
+.drawer-h .x{margin-left:auto}
+.drawer-b{padding:13px;overflow-y:auto;flex:1}
+.kv{display:grid;grid-template-columns:74px 1fr;gap:6px;padding:5px 0;border-bottom:1px solid #16202A;font-size:12px}
+.kv dt{color:var(--textdim);font-family:var(--mono);font-size:11px}
+.kv dd{margin:0;color:var(--text2);font-family:var(--mono)}
+.eq{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.eq div{border:1px solid var(--line);background:#0C1217;padding:6px 7px;font:11px/1.35 var(--mono);color:var(--text2);min-height:42px}
+.eq div b{display:block;color:var(--textdim);font-weight:400;font-size:10px}
+
+/* ===== 弹层与提示 ===== */
+.scrim{position:fixed;inset:0;z-index:60;background:rgba(4,8,10,.62);display:none;place-items:center;padding:16px}
+.scrim[data-on="1"]{display:grid}
+.dlg{width:min(430px,100%);background:var(--bg2);border:1px solid var(--line2);box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.dlg-h{padding:13px 15px 0;font:600 14px var(--ui)}
+.dlg-b{padding:7px 15px 14px;font-size:13px;color:var(--text2);line-height:1.7}
+.dlg-f{display:flex;justify-content:flex-end;gap:7px;padding:10px 15px;border-top:1px solid var(--line)}
+.toasts{position:fixed;right:12px;bottom:12px;z-index:80;display:grid;gap:7px;max-width:calc(100vw - 24px)}
+.toast{display:flex;gap:8px;padding:9px 11px;background:#111A21;border:1px solid var(--line2);border-left:2px solid var(--ok);font-size:13px}
+.toast[data-t="err"]{border-left-color:var(--err)} .toast[data-t="warn"]{border-left-color:var(--warn)}
+
+/* ===== 桌面 ===== */
+@media (min-width:900px){
+  .kpis{display:flex}
+  .brand b{font-size:16px}
+  .top{min-height:60px;padding:9px 20px}
+  .nav{top:60px}
+}
+@media (min-width:1024px){
+  .shell{display:grid;grid-template-columns:206px minmax(0,1fr)}
+  .nav{position:sticky;top:60px;height:calc(100vh - 60px);flex-direction:column;padding:12px 9px;gap:1px;
+    overflow:visible;border-bottom:none;border-right:1px solid var(--line);background:#0C1217}
+  .nav button{width:100%;justify-content:flex-start;padding:8px 10px}
+  .nav .grp{display:block;margin:12px 10px 3px;font:10px/1.4 var(--mono);color:var(--textdim);letter-spacing:.10em}
+  section.view{padding:18px 20px 60px;min-height:calc(100vh - 60px)}
+  .grid.g2{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+  .grid.g2e{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .metrics{grid-template-columns:repeat(4,1fr)}
+  .metric{border-bottom:none;border-right:1px solid var(--line)}
+  .metric:nth-child(2n){border-left:none}
+  .metric:last-child{border-right:none}
+  .gauges{grid-template-columns:repeat(4,1fr)}
+  table{min-width:0}
+  .form-grid{grid-template-columns:1fr 1fr}
+  .form-grid .full{grid-column:span 2}
+  .grid.ops{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 19 7.6v8.8L12 20.5 5 16.4V7.6z"/><circle cx="12" cy="12" r="2.6"/></svg></div>
+  <div class="brand"><b>M2 服务端控制台</b><small>MIR2 OPS CONSOLE · v1.4.2</small></div>
+  <div class="kpis">
+    <div class="kpi"><span>在线</span><b id="kOnline">87</b></div>
+    <div class="kpi"><span>TICK</span><b id="kTick">4.8ms</b></div>
+    <div class="kpi"><span>连接</span><b id="kConn">94</b></div>
+    <div class="kpi alert"><span>告警</span><b id="kAlert">1</b></div>
+  </div>
+  <div class="top-right">
+    <span class="live"><span class="pulse"></span>全部在线</span>
+    <span class="live" id="clock">--:--:--</span>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="nav" aria-label="主导航">
+    <span class="grp" aria-hidden="true">MONITOR</span>
+    <button data-go="overview" aria-current="true"><svg viewBox="0 0 24 24"><path d="M3 15l5-6 4 3 4-7 5 10"/><path d="M3 20h18"/></svg>总览</button>
+    <button data-go="players"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 6a3 3 0 1 1 0 6"/><path d="M18 14c2 .7 3 2.6 3 6"/></svg>在线角色</button>
+    <button data-go="logs"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h16M4 20h9"/></svg>运行日志</button>
+    <span class="grp" aria-hidden="true">OPERATE</span>
+    <button data-go="ops"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v4M12 17v4M4.6 7.4l3 1.7M16.4 14.9l3 1.7M4.6 16.6l3-1.7M16.4 9.1l3-1.7"/></svg>运营操作</button>
+    <button data-go="system"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7"/><rect x="3" y="13" width="18" height="7"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>系统维护</button>
+    <span class="grp" aria-hidden="true">INTEGRATE</span>
+    <button data-go="api"><svg viewBox="0 0 24 24"><path d="M8 6 3 12l5 6M16 6l5 6-5 6M13.5 4 10.5 20"/></svg>接口对接</button>
+  </nav>
+
+  <main>
+    <!-- ===== 视图：总览 ===== -->
+    <section class="view wrap" id="v-overview" data-on="1">
+      <div class="metrics">
+        <div class="metric"><div class="k"><span class="dot ok"></span>在线角色</div><div class="v" id="sOnline">87<small>/120</small></div><div class="s">账号 74 · 峰值 143</div></div>
+        <div class="metric"><div class="k"><span class="dot acc"></span>tick 均值</div><div class="v">4.8<small>ms</small></div><div class="s">最大 11ms · 抖动 1.2</div></div>
+        <div class="metric"><div class="k"><span class="dot ok"></span>进程健康</div><div class="v" id="sProcs">6<small>/6</small></div><div class="s">无重启 · 网关 3 条</div></div>
+        <div class="metric"><div class="k"><span class="dot err"></span>今日错误</div><div class="v" id="sErr">12</div><div class="s">最近 1 分钟 1 条</div></div>
+      </div>
+
+      <div class="grid g2" style="margin-top:10px">
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>在线人数 · 近 24 小时</h3><span class="tag" id="chartTag">峰值 143</span></div>
+          <div class="panel-b"><div class="chart"><svg id="chartOnline" viewBox="0 0 820 240" role="img" aria-label="在线人数曲线"></svg></div>
+            <div class="clabel"><span><i style="background:#38A9C2"></i>今日</span><span><i style="background:#3C4C57"></i>昨日</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>网关吞吐 · 上下行</h3><span class="tag">MB/s</span></div>
+          <div class="panel-b"><div class="chart"><svg id="chartNet" viewBox="0 0 620 240" role="img" aria-label="网关吞吐曲线"></svg></div>
+            <div class="clabel"><span><i style="background:#38A9C2"></i>下行</span><span><i style="background:#CFA03C"></i>上行</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g2e" style="margin-top:10px">
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>资源遥测</h3><span class="tag">5s 采样</span></div>
+          <div class="panel-b"><div class="gauges" id="gauges"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>在线分布 · 按地图</h3><span class="tag" id="mapTag">9 张</span></div>
+          <div class="panel-b"><div class="bars" id="mapBars"></div></div>
+        </div>
+      </div>
+
+      <div class="grid g2" style="margin-top:10px">
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>服务进程</h3><span class="tag" id="procTag">6 个</span></div>
+          <div id="procList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>最新日志</h3><span class="tag">SSE</span>
+            <button class="btn btn-ghost btn-sm" data-go="logs">全部</button></div>
+          <div class="logbox" id="logPreview" style="max-height:230px"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:10px">
+        <div class="panel-h"><i></i><h3>快捷操作</h3></div>
+        <div class="panel-b">
+          <div class="actions" style="margin-top:0">
+            <button class="btn" data-go="ops">全服公告</button>
+            <button class="btn" data-go="players">处理在线角色</button>
+            <button class="btn" data-reload="Npc_def 脚本">重载 NPC</button>
+            <button class="btn" data-backup="1">立即备份</button>
+            <button class="btn" data-go="system">查看审计</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：在线角色 ===== -->
+    <section class="view wrap" id="v-players">
+      <div class="panel">
+        <div class="toolbar">
+          <div class="grow"><input type="search" id="pSearch" placeholder="搜索 角色 / 行会 / 地图 / IP" autocomplete="off"></div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap" id="jobChips">
+            <button class="chip" data-job="" aria-pressed="true">全部</button>
+            <button class="chip" data-job="战士" aria-pressed="false">战士</button>
+            <button class="chip" data-job="法师" aria-pressed="false">法师</button>
+            <button class="chip" data-job="道士" aria-pressed="false">道士</button>
+          </div>
+          <div class="sortbar">排序
+            <select id="pSort"><option value="lv">等级</option><option value="min">在线时长</option><option value="delay">延迟</option></select>
+          </div>
+          <span class="hint mono" id="pCount">87 / 87</span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <colgroup><col style="width:19%"><col style="width:7%"><col style="width:9%"><col style="width:16%"><col style="width:14%"><col style="width:11%"><col style="width:8%"><col style="width:9%"><col style="width:7%"></colgroup>
+            <thead><tr><th>角色</th><th>等级</th><th>职业</th><th>行会</th><th>地图</th><th>坐标</th><th>延迟</th><th>在线</th><th></th></tr></thead>
+            <tbody id="pBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:8px">点任意一行打开右侧详情；数据源 <code>GET /api/online</code>，1 秒快照。</p>
+    </section>
+
+    <!-- ===== 视图：运行日志 ===== -->
+    <section class="view wrap" id="v-logs">
+      <div class="panel">
+        <div class="toolbar">
+          <div style="display:flex;gap:5px" id="levelChips">
+            <button class="chip" data-lv="" aria-pressed="true">全部</button>
+            <button class="chip" data-lv="i" aria-pressed="false">信息</button>
+            <button class="chip" data-lv="w" aria-pressed="false">警告</button>
+            <button class="chip" data-lv="e" aria-pressed="false">错误</button>
+          </div>
+          <select id="srcSel" style="width:auto;min-height:31px;font-size:12px">
+            <option value="">全部来源</option><option>M2Server</option><option>TItemMgr</option><option>TMerchant</option>
+            <option>UserEngine</option><option>Guild</option><option>Gate</option><option>RunGate</option><option>Admin</option>
+          </select>
+          <div class="grow"><input type="search" id="logSearch" placeholder="关键字过滤" autocomplete="off"></div>
+          <button class="btn btn-sm" id="logPause">暂停</button>
+          <button class="btn btn-sm" id="logDl">下载</button>
+          <button class="btn btn-sm" id="logClear">清屏</button>
+        </div>
+        <div class="logbox" id="logFull" style="max-height:calc(100vh - 250px);min-height:340px"></div>
+      </div>
+      <p class="hint" style="margin-top:8px">模拟 <code>GET /api/logs</code> SSE 推流，2.6 秒一条；下载导出当前筛选结果为 txt。</p>
+    </section>
+
+    <!-- ===== 视图：运营操作 ===== -->
+    <section class="view wrap" id="v-ops">
+      <div class="grid ops" style="margin-top:0">
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>全服公告</h3><span class="tag">CM_SAY 广播</span></div>
+          <div class="panel-b">
+            <div class="form-grid">
+              <label class="fld"><span>标题</span><input type="text" id="annTitle" placeholder="例如：今晚 20:00 攻城战"></label>
+              <label class="fld"><span>频道</span><select id="annScope"><option>全服</option><option>仅沙巴克</option><option>仅行会</option></select></label>
+              <label class="fld full"><span>内容</span><textarea id="annBody" placeholder="公告正文，最多 200 字"></textarea></label>
+            </div>
+            <div class="actions"><button class="btn btn-primary" id="annSend">发送公告</button>
+              <span class="hint" style="align-self:center">写入审计，可在系统维护里查</span></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>热载任务</h3><span class="tag">阻塞 tick</span></div>
+          <div class="panel-b" id="taskList"></div>
+        </div>
+      </div>
+
+      <div class="grid ops">
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>封禁管理</h3><span class="tag" id="banTag">3 条生效</span></div>
+          <div class="panel-b">
+            <div class="form-grid">
+              <label class="fld"><span>账号</span><input type="text" id="banAcc" placeholder="账号名"></label>
+              <label class="fld"><span>角色（可选）</span><input type="text" id="banChr" placeholder="留空整号封禁"></label>
+              <label class="fld"><span>原因</span><input type="text" id="banWhy" placeholder="例如：使用加速器"></label>
+              <label class="fld"><span>时长</span><select id="banDur"><option>1 天</option><option>3 天</option><option>7 天</option><option>永久</option></select></label>
+            </div>
+            <div class="actions"><button class="btn btn-danger" id="banDo">执行封禁</button></div>
+            <label class="fld" style="margin-top:14px"><span>IP 黑名单（回车添加）</span>
+              <input type="text" id="ipInput" placeholder="例如 203.0.113.10"></label>
+            <div class="ips" id="ipList"></div>
+          </div>
+          <div class="tbl-wrap" style="border-top:1px solid var(--line)">
+            <table>
+              <colgroup><col style="width:22%"><col style="width:20%"><col style="width:30%"><col style="width:16%"><col style="width:12%"></colgroup>
+              <thead><tr><th>账号</th><th>角色</th><th>原因</th><th>截止</th><th></th></tr></thead>
+              <tbody id="banBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>商店货架</h3><span class="tag" id="shopTag">8 家</span></div>
+          <div class="tbl-wrap">
+            <table>
+              <colgroup><col style="width:24%"><col style="width:17%"><col style="width:17%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:8%"></colgroup>
+              <thead><tr><th>商店</th><th>地点</th><th>NPC</th><th>商品</th><th>实装</th><th>状态</th><th></th></tr></thead>
+              <tbody id="shopBody"></tbody>
+            </table>
+          </div>
+          <div class="panel-h" style="border-top:1px solid var(--line);border-bottom:none"><i></i><h3>行会</h3><span class="tag" id="guildTag">6 个</span></div>
+          <div class="tbl-wrap">
+            <table>
+              <colgroup><col style="width:26%"><col style="width:20%"><col style="width:10%"><col style="width:10%"><col style="width:22%"><col style="width:12%"></colgroup>
+              <thead><tr><th>行会</th><th>会长</th><th>成员</th><th>等级</th><th>状态</th><th></th></tr></thead>
+              <tbody id="guildBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：系统维护 ===== -->
+    <section class="view wrap" id="v-system">
+      <div class="grid g2" style="margin-top:0">
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>运行参数</h3><span class="tag">只读</span></div>
+          <div class="tbl-wrap">
+            <table>
+              <colgroup><col style="width:34%"><col style="width:66%"></colgroup>
+              <thead><tr><th>参数</th><th>值</th></tr></thead>
+              <tbody id="paramBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>备份</h3>
+            <span class="tag" id="bakTag">4 份</span>
+            <button class="btn btn-sm" style="margin-left:8px" data-backup="1">立即备份</button></div>
+          <div class="tbl-wrap">
+            <table>
+              <colgroup><col style="width:22%"><col style="width:16%"><col style="width:44%"><col style="width:18%"></colgroup>
+              <thead><tr><th>时间</th><th>大小</th><th>文件</th><th></th></tr></thead>
+              <tbody id="bakBody"></tbody>
+            </table>
+          </div>
+          <div class="panel-h" style="border-top:1px solid var(--line);border-bottom:none"><i></i><h3>审计日志</h3><span class="tag">最近 12 条</span></div>
+          <div class="logbox" id="auditBox" style="max-height:280px"></div>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:8px">备份与热载均按停机窗口执行；审计记录写入 <code>Admin\audit.log</code>，与面板显示同源。</p>
+    </section>
+
+    <!-- ===== 视图：接口对接 ===== -->
+    <section class="view wrap" id="v-api">
+      <div class="grid g2" style="margin-top:0">
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>管理接口契约</h3><span class="tag">127.0.0.1:8081</span></div>
+          <div class="tbl-wrap">
+            <table>
+              <colgroup><col style="width:10%"><col style="width:30%"><col style="width:60%"></colgroup>
+              <thead><tr><th>方法</th><th>路径</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td class="num">GET</td><td class="acc">/api/state</td><td>进程、端口、内存、运行时长、版本</td></tr>
+                <tr><td class="num">GET</td><td class="acc">/api/online</td><td>在线快照，1 秒；支持 q / job / sort</td></tr>
+                <tr><td class="num">GET</td><td class="acc">/api/logs</td><td>SSE 推流；level、source 过滤</td></tr>
+                <tr><td class="num">GET</td><td class="acc">/api/shops</td><td>商人货架：商品数、实装数、补货时间</td></tr>
+                <tr><td class="num">GET</td><td class="acc">/api/guilds</td><td>行会列表与宣战状态</td></tr>
+                <tr><td class="num">POST</td><td class="acc">/api/kick</td><td>{ charName }</td></tr>
+                <tr><td class="num">POST</td><td class="acc">/api/announce</td><td>{ title, body, scope }</td></tr>
+                <tr><td class="num">POST</td><td class="acc">/api/ban</td><td>{ account, charName, why, days }</td></tr>
+                <tr><td class="num">POST</td><td class="acc">/api/ipfilter</td><td>{ ip, action: add | remove }</td></tr>
+                <tr><td class="num">POST</td><td class="acc">/api/reload</td><td>{ target: npc | map | items | goods }</td></tr>
+                <tr><td class="num">POST</td><td class="acc">/api/backup</td><td>{ }，返回备份文件名与大小</td></tr>
+                <tr><td class="num">POST</td><td class="acc">/api/proc</td><td>{ name, action: restart | start | stop }</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><i></i><h3>设计规范</h3><span class="tag">v2 · telemetry</span></div>
+          <div class="panel-b">
+            <div class="swatches" style="display:flex;flex-wrap:wrap;gap:9px;margin-bottom:12px">
+              <span class="sw" style="display:flex;align-items:center;gap:6px;font:11px var(--mono);color:var(--textdim)"><b style="display:block;width:20px;height:20px;border:1px solid var(--line2);background:#0A0E11"></b>#0A0E11</span>
+              <span class="sw" style="display:flex;align-items:center;gap:6px;font:11px var(--mono);color:var(--textdim)"><b style="display:block;width:20px;height:20px;border:1px solid var(--line2);background:#0F151A"></b>#0F151A</span>
+              <span class="sw" style="display:flex;align-items:center;gap:6px;font:11px var(--mono);color:var(--textdim)"><b style="display:block;width:20px;height:20px;border:1px solid var(--line2);background:#38A9C2"></b>#38A9C2</span>
+              <span class="sw" style="display:flex;align-items:center;gap:6px;font:11px var(--mono);color:var(--textdim)"><b style="display:block;width:20px;height:20px;border:1px solid var(--line2);background:#39A97C"></b>#39A97C</span>
+              <span class="sw" style="display:flex;align-items:center;gap:6px;font:11px var(--mono);color:var(--textdim)"><b style="display:block;width:20px;height:20px;border:1px solid var(--line2);background:#CFA03C"></b>#CFA03C</span>
+              <span class="sw" style="display:flex;align-items:center;gap:6px;font:11px var(--mono);color:var(--textdim)"><b style="display:block;width:20px;height:20px;border:1px solid var(--line2);background:#D25A44"></b>#D25A44</span>
+            </div>
+            <dl class="kv" style="grid-template-columns:82px 1fr">
+              <dt>字体</dt><dd>中文系统中黑；数字与日志等宽</dd>
+              <dt>密度</dt><dd>正文 14px，表格 13px，日志 12px，指标 24px</dd>
+              <dt>结构</dt><dd>1px 细线＋左上/右下角标；不用阴影与圆角</dd>
+              <dt>断点</dt><dd>375 单列 · 900 展开 KPI · 1024 侧栏</dd>
+              <dt>状态</dt><dd>颜色＋文字双通道，告警同时入 KPI 条</dd>
+              <dt>安全</dt><dd>只绑回环、写操作带 token、操作全量审计</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="scrim2" id="scrim2"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="false" aria-labelledby="drTitle">
+  <div class="drawer-h"><i style="width:2px;height:12px;background:var(--acc);display:block"></i>
+    <h3 id="drTitle">角色详情</h3>
+    <button class="btn btn-sm x" id="drClose">关闭</button></div>
+  <div class="drawer-b" id="drBody"></div>
+</aside>
+
+<div class="scrim" id="scrim" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <div class="dlg">
+    <div class="dlg-h" id="dlgTitle">确认操作</div>
+    <div class="dlg-b" id="dlgBody">这一步会立即生效。</div>
+    <div class="dlg-f"><button class="btn" id="dlgCancel">取消</button><button class="btn btn-primary" id="dlgOk">确认</button></div>
+  </div>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(s,r){ return (r||document).querySelector(s); };
+  var $$ = function(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+  var pad = function(n){ return (n<10?"0":"")+n; };
+  var nowStr = function(){ var d=new Date(); return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds()); };
+  var esc = function(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); };
+  var ACC="#38A9C2", WARN="#CFA03C", OK="#39A97C", ERR="#D25A44", SL="#6C8CA3";
+
+  var DATA = {
+    online24h:[6,4,3,2,2,3,9,24,41,54,63,70,74,78,81,84,88,93,101,117,130,143,126,87],
+    yday:[5,3,3,2,2,4,8,21,38,50,58,66,70,73,77,80,83,88,96,110,121,138,119,79],
+    netDown:[12,9,8,7,7,10,18,26,31,34,35,36,37,38,39,40,41,42,44,48,52,57,49,38],
+    netUp:[3,2,2,2,2,3,6,9,11,12,13,13,14,14,15,15,16,16,17,19,21,24,19,14],
+    procs:[
+      {name:"M2Server",port:7100,pid:13488,mem:"412 MB",up:"3 天 06:12",st:"ok"},
+      {name:"LoginSrv",port:5500,pid:13208,mem:"96 MB",up:"3 天 06:14",st:"ok"},
+      {name:"DBServer",port:5100,pid:11672,mem:"234 MB",up:"3 天 06:14",st:"ok"},
+      {name:"LoginGate",port:7000,pid:12812,mem:"42 MB",up:"3 天 06:15",st:"ok"},
+      {name:"SelGate",port:7200,pid:7724,mem:"38 MB",up:"3 天 06:15",st:"ok"},
+      {name:"RunGate",port:7300,pid:9052,mem:"51 MB",up:"3 天 06:15",st:"ok"}
+    ],
+    gauges:[{k:"CPU",v:34,max:100,u:"%"},{k:"MEMORY",v:62,max:100,u:"%"},{k:"TICK",v:4.8,max:30,u:"ms"},{k:"SESSIONS",v:94,max:120,u:"/120"}],
+    logs:[
+      {lv:"i",src:"UserEngine",msg:"M2Server 启动完成，装载 6 张地图、214 个 NPC"},
+      {lv:"i",src:"TItemMgr",msg:"物品表装载完成，共 <b>677</b> 条"},
+      {lv:"w",src:"TMerchant",msg:"比奇城 屠夫：商品定义 12 条，货架实装 11 条"},
+      {lv:"i",src:"Guild",msg:"创建行会：荣耀之城（会长 战神无双）"},
+      {lv:"e",src:"Gate",msg:"SelGate 第 3 条连接读包超时，已强制关闭"},
+      {lv:"i",src:"M2Server",msg:"沙巴克攻城状态：未开始，下一场 20:00"}
+    ],
+    bans:[
+      {acc:"mirzcn001",chr:"战神无双",why:"使用加速器",until:"永久"},
+      {acc:"sabk2003",chr:"沙城老兵",why:"刷金币",until:"11-15 20:00"},
+      {acc:"abc_777",chr:"",why:"恶意卡位",until:"11-14 09:30"}
+    ],
+    ips:["203.0.113.10","203.0.113.44"],
+    shops:[
+      {n:"比奇城 屠夫",p:"比奇省 9,7",np:"屠夫",g:12,ok:11},
+      {n:"比奇城 肉铺",p:"比奇省 313,271",np:"屠夫",g:12,ok:12},
+      {n:"卫家店",p:"银杏山谷 19,18",np:"卫家店",g:18,ok:18},
+      {n:"铁匠铺",p:"盟重省 302,219",np:"铁匠铺老板",g:8,ok:8},
+      {n:"药店",p:"比奇省 330,265",np:"药店老板",g:22,ok:22},
+      {n:"沙巴克武器店",p:"沙巴克 172,206",np:"武器商",g:14,ok:14},
+      {n:"苍月岛杂货",p:"苍月岛 118,340",np:"杂货商",g:9,ok:9},
+      {n:"幻境商人",p:"幻境 96,122",np:"幻境商人",g:6,ok:6}
+    ],
+    guilds:[
+      {n:"荣耀之城",m:"战神无双",c:38,lv:5,st:"正常"},
+      {n:"烈火盟",m:"霸刀门主",c:31,lv:4,st:"宣战中"},
+      {n:"龙腾四海",m:"云中鹤",c:26,lv:3,st:"正常"},
+      {n:"裁决门",m:"裁决者",c:19,lv:2,st:"正常"},
+      {n:"沙巴克卫队",m:"沙巴克城主",c:24,lv:4,st:"守城中"},
+      {n:"长歌门",m:"长歌",c:11,lv:1,st:"正常"}
+    ],
+    backups:[
+      {t:"11-12 03:00",s:"1.8 GB",f:"mirserver_20261112_0300.tar.gz"},
+      {t:"11-11 03:00",s:"1.8 GB",f:"mirserver_20261111_0300.tar.gz"},
+      {t:"11-10 03:00",s:"1.7 GB",f:"mirserver_20261110_0300.tar.gz"},
+      {t:"11-09 03:00",s:"1.7 GB",f:"mirserver_20261109_0300.tar.gz"}
+    ],
+    params:[
+      ["版本","1.4.2 · net9.0 · win-x64"],
+      ["工作目录","C:\\mirserver\\Mir200"],
+      ["数据目录","C:\\mirserver\\Mud2\\DB"],
+      ["脚本编码","GBK / cp936"],
+      ["监听","M2 7100 · DB 5100 · 登录 5500"],
+      ["启动时间","2026-11-09 15:42"],
+      ["Tick 目标","20 ms / 50 Hz"],
+      ["存档模式","整档 + 增量（每 5 分钟）"],
+      ["重载窗口","低峰 03:00 – 06:00"],
+      ["管理端口","127.0.0.1:8081（仅回环）"]
+    ],
+    audit:[
+      {t:"21:49",a:"热载 商人货单",r:"成功"},
+      {t:"21:48",a:"踢下线 落叶知秋",r:"成功"},
+      {t:"20:31",a:"发送公告 攻城战预告",r:"成功"},
+      {t:"20:03",a:"热载 NPC 脚本目录",r:"成功"}
+    ],
+    tasks:[{k:"npc",n:"Npc_def 脚本",s:"214 个文件"},{k:"map",n:"地图配置",s:"6 张地图"},
+           {k:"items",n:"物品表",s:"677 条"},{k:"goods",n:"商人货单",s:"8 家商店"}]
+  };
+
+  /* ===== 角色数据 ===== */
+  var JOBS=["战士","法师","道士"];
+  var GUILDS=["荣耀之城","烈火盟","龙腾四海","裁决门","无","无","无"];
+  var MAPS=["比奇省","盟重省","银杏山谷","封魔谷","祖玛寺庙","苍月岛","沙巴克","白日门","幻境"];
+  var NAMES=["战神无双","霸刀门主","裁决者","云中鹤","落叶知秋","孤城","一剑霜寒","小楼听雨","青衫客","白露",
+             "北冥","雷帝","赤焰","苍月","唐僧","沙巴克城主","裁决女神","幽冥","长歌","飞雪"];
+  var PRE=["孤","冷","青","赤","玄","天","幽","银","血","风","夜","白"];
+  var SUF=["刃","城","影","狼","月","霜","羽","鸣","尘","歌","弦","灯"];
+  var seed=20261112;
+  function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  var PLAYERS=(function(){
+    var out=[],used={};
+    NAMES.forEach(function(n,i){
+      out.push({chr:n,lv:52-(i%28),job:JOBS[i%3],guild:GUILDS[(i*3)%GUILDS.length],map:MAPS[(i*5)%MAPS.length],
+        coord:(rnd()*400+40).toFixed(0)+" : "+(rnd()*400+30).toFixed(0),min:Math.round(rnd()*260)+5,
+        delay:Math.round(rnd()*40)+8,ip:"114.92."+(Math.round(rnd()*200)+13)+"."+(Math.round(rnd()*200)+11),
+        hp:Math.round(rnd()*900)+300,mp:Math.round(rnd()*600)+120});
+      used[n]=1;
+    });
+    while(out.length<87){
+      var n=PRE[Math.floor(rnd()*PRE.length)]+SUF[Math.floor(rnd()*SUF.length)];
+      if(used[n]) continue; used[n]=1;
+      out.push({chr:n,lv:Math.round(rnd()*30)+22,job:JOBS[Math.floor(rnd()*3)],guild:GUILDS[Math.floor(rnd()*GUILDS.length)],
+        map:MAPS[Math.floor(rnd()*MAPS.length)],coord:(rnd()*400+40).toFixed(0)+" : "+(rnd()*400+30).toFixed(0),
+        min:Math.round(rnd()*260)+3,delay:Math.round(rnd()*60)+6,
+        ip:"203.0."+(Math.round(rnd()*200)+13)+"."+(Math.round(rnd()*200)+11),
+        hp:Math.round(rnd()*700)+200,mp:Math.round(rnd()*500)+80});
+    }
+    return out;
+  })();
+
+  var state={view:"overview",pQ:"",pJob:"",pSort:"lv",lv:"",src:"",lq:"",paused:false,logs:DATA.logs.slice(),drawing:null};
+
+  /* ===== 基础 ===== */
+  function toast(msg,type){
+    var el=document.createElement("div");
+    el.className="toast"; if(type) el.setAttribute("data-t",type);
+    el.innerHTML='<span style="flex:1">'+esc(msg)+'</span>';
+    var box=$("#toasts"); box.appendChild(el);
+    while(box.children.length>4) box.removeChild(box.firstChild);
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },3200);
+  }
+  function audit(action,res){
+    DATA.audit.unshift({t:nowStr().slice(0,5),a:action,r:res||"成功"});
+    DATA.audit=DATA.audit.slice(0,12);
+    renderAudit();
+  }
+  var pending=null;
+  function confirmDlg(o){
+    $("#dlgTitle").textContent=o.title; $("#dlgBody").textContent=o.desc;
+    var ok=$("#dlgOk"); ok.textContent=o.okText||"确认";
+    ok.className="btn "+(o.danger?"btn-danger":"btn-primary");
+    pending=o.onOk||null; $("#scrim").setAttribute("data-on","1"); ok.focus();
+  }
+  function closeDlg(){ $("#scrim").removeAttribute("data-on"); pending=null; }
+
+  /* ===== 图表 ===== */
+  function drawChart(svgId,series,opt){
+    var svg=$(svgId), W=opt.w, H=opt.h, pl=40, pr=16, pt=12, pb=26;
+    var iw=W-pl-pr, ih=H-pt-pb, n=series[0].data.length, max=opt.max;
+    function X(i){ return pl+i*iw/(n-1); }
+    function Y(v){ return pt+ih-(v/max)*ih; }
+    function path(a){ return a.map(function(v,i){ return (i?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1); }).join(" "); }
+    var g="", lab="";
+    for(var v=0;v<=max;v+=opt.step){
+      g+='<line x1="'+pl+'" y1="'+Y(v)+'" x2="'+(W-pr)+'" y2="'+Y(v)+'" stroke="#16222B" stroke-width="1"/>';
+      lab+='<text x="'+(pl-8)+'" y="'+(Y(v)+3.5)+'" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="#586A73">'+v+'</text>';
+    }
+    var xl="";
+    [[0,"00:00"],[6,"06:00"],[12,"12:00"],[18,"18:00"],[n-1,"现在"]].forEach(function(p){
+      xl+='<text x="'+X(p[0])+'" y="'+(H-7)+'" text-anchor="'+(p[0]===0?"start":(p[0]===n-1?"end":"middle"))+'" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="#586A73">'+p[1]+'</text>';
+    });
+    var body=g+lab+xl;
+    series.forEach(function(s,i){
+      if(s.area){
+        body+='<path d="'+path(s.data)+' L'+X(n-1)+' '+(pt+ih)+' L'+pl+' '+(pt+ih)+' Z" fill="'+s.color+'" fill-opacity=".10" stroke="none"/>';
+      }
+      body+='<path d="'+path(s.data)+'" stroke="'+s.color+'" stroke-width="'+(s.w||1.6)+'" fill="none" stroke-linejoin="round"/>';
+      if(s.last!==false){
+        var lx=X(n-1), ly=Y(s.data[n-1]);
+        body+='<circle cx="'+lx+'" cy="'+ly+'" r="3" fill="'+s.color+'"/>';
+        if(s.label){
+          body+='<text x="'+(lx-8)+'" y="'+(ly-9)+'" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="11" fill="'+(s.lc||"#DCEDF0")+'">'+s.label+'</text>';
+        }
+      }
+    });
+    svg.innerHTML=body;
+  }
+  function renderCharts(){
+    var today=DATA.online24h, peak=Math.max.apply(null,today);
+    $("#chartTag").textContent="峰值 "+peak;
+    drawChart("#chartOnline",[
+      {data:DATA.yday,color:"#3C4C57",w:1.1},
+      {data:today,color:ACC,area:true,label:String(today[today.length-1])}
+    ],{w:820,h:240,max:160,step:40});
+
+    var down=DATA.netDown, up=DATA.netUp;
+    drawChart("#chartNet",[
+      {data:down,color:ACC,area:true,label:"下行 "+down[down.length-1],lc:"#DCEDF0"},
+      {data:up,color:WARN,label:"上行 "+up[up.length-1],lc:"#CFA03C"}
+    ],{w:620,h:240,max:60,step:20});
+  }
+
+  /* ===== 仪表 ===== */
+  function renderGauges(){
+    var el=$("#gauges");
+    el.innerHTML=DATA.gauges.map(function(g){
+      var pct=Math.min(1,g.v/g.max), L=Math.PI*52;
+      var col = pct>0.85 ? ERR : (pct>0.7 ? WARN : ACC);
+      return '<div class="gauge"><svg viewBox="0 0 130 84" aria-hidden="true">'+
+        '<path d="M13 62 A52 52 0 0 1 117 62" stroke="#16222B" stroke-width="6" fill="none"/>'+
+        '<path d="M13 62 A52 52 0 0 1 117 62" stroke="'+col+'" stroke-width="6" fill="none" '+
+        'stroke-dasharray="'+(pct*L).toFixed(1)+' '+L.toFixed(1)+'"/>'+
+        '<text x="65" y="56" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="20" fill="#DCEDF0">'+g.v+'</text>'+
+        '<text x="65" y="70" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#586A73">'+g.u+'</text>'+
+        '</svg><div class="lab">'+g.k+'</div></div>';
+    }).join("");
+  }
+
+  /* ===== 地图分布 ===== */
+  function renderMaps(){
+    var cnt={}; MAPS.forEach(function(m){ cnt[m]=0; });
+    PLAYERS.forEach(function(p){ if(cnt[p.map]!==undefined) cnt[p.map]++; });
+    var rows=MAPS.map(function(m){ return {m:m,c:cnt[m]}; }).sort(function(a,b){ return b.c-a.c; });
+    var max=Math.max.apply(null,rows.map(function(r){ return r.c; }))||1;
+    $("#mapBars").innerHTML=rows.map(function(r){
+      return '<div class="bar"><span>'+esc(r.m)+'</span><em><i style="width:'+Math.round(r.c/max*100)+'%"></i></em><b>'+r.c+'</b></div>';
+    }).join("");
+    $("#mapTag").textContent=rows.length+" 张";
+  }
+
+  /* ===== 进程 ===== */
+  function renderProcs(){
+    var ok=0;
+    $("#procList").innerHTML=DATA.procs.map(function(p,i){
+      var st=p.st==="restart"?'<span class="state warn"><span class="dot warn"></span>重启中</span>'
+              :p.st==="down"?'<span class="state err"><span class="dot err"></span>未运行</span>'
+              :'<span class="state ok"><span class="dot"></span>运行中</span>';
+      if(p.st==="ok") ok++;
+      return '<div class="proc"><div class="nm"><b>'+esc(p.name)+'</b><small>:'+p.port+' · PID '+p.pid+'</small></div>'+
+        '<div class="met">'+p.mem+'<span>'+p.up+'</span></div><div style="flex:0 0 auto">'+st+'</div>'+
+        '<button class="btn btn-ghost btn-sm" data-proc="'+i+'">重启</button></div>';
+    }).join("");
+    $("#procTag").textContent=DATA.procs.length+" 个";
+    $("#sProcs").innerHTML=ok+'<small>/'+DATA.procs.length+'</small>';
+  }
+
+  /* ===== 日志 ===== */
+  function pushLog(lv,src,msg){
+    state.logs.push({lv:lv,src:src,msg:msg,t:nowStr()});
+    if(state.logs.length>400) state.logs.shift();
+    if(!state.paused){ renderLogs(); renderPreview(); }
+    if(lv==="e"){ $("#kAlert").textContent=String(parseInt($("#kAlert").textContent,10)+1); }
+  }
+  function rowHtml(l,kw){
+    var lvn=l.lv==="e"?"错误":(l.lv==="w"?"警告":"信息");
+    var body=esc(l.msg).replace(/&lt;b&gt;/g,"<b>").replace(/&lt;\/b&gt;/g,"</b>");
+    if(kw){
+      body=body.replace(new RegExp("("+kw.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","gi"),"<b>$1</b>");
+      body=body.replace(/&lt;\/?b&gt;/g,"");
+    }
+    return '<div class="logrow"><span class="t">'+(l.t||"--:--:--")+'</span><span class="lv '+l.lv+'">'+lvn+
+           '</span><span class="src">'+esc(l.src)+'</span><span class="msg">'+body+'</span></div>';
+  }
+  function filtered(){
+    var kw=state.lq.trim().toLowerCase();
+    return state.logs.filter(function(l){
+      if(state.lv && l.lv!==state.lv) return false;
+      if(state.src && l.src!==state.src) return false;
+      if(kw && (l.msg+" "+l.src).toLowerCase().indexOf(kw)<0) return false;
+      return true;
+    });
+  }
+  function renderLogs(){
+    var box=$("#logFull"), rows=filtered();
+    var atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<40;
+    box.innerHTML=rows.length?rows.map(function(l){ return rowHtml(l,state.lq.trim()); }).join("")
+                             :'<div class="empty">没有匹配的日志，调整级别或来源。</div>';
+    if(atBottom||box.scrollTop===0) box.scrollTop=box.scrollHeight;
+  }
+  function renderPreview(){
+    $("#logPreview").innerHTML=state.logs.slice(-7).map(function(l){ return rowHtml(l); }).join("")||'<div class="empty">暂无日志</div>';
+  }
+
+  /* ===== 角色 ===== */
+  function fmtMin(m){ return m>=60?Math.floor(m/60)+":"+pad(m%60):"0:"+pad(m); }
+  function renderPlayers(){
+    var q=state.pQ.trim().toLowerCase();
+    var rows=PLAYERS.filter(function(p){
+      if(state.pJob && p.job!==state.pJob) return false;
+      if(!q) return true;
+      return (p.chr+" "+p.guild+" "+p.map+" "+p.ip).toLowerCase().indexOf(q)>=0;
+    });
+    var s=state.pSort;
+    rows.sort(function(a,b){ return s==="delay"?a.delay-b.delay:(s==="min"?b.min-a.min:b.lv-a.lv); });
+    $("#pCount").textContent=rows.length+" / "+PLAYERS.length;
+    $("#pBody").innerHTML=rows.length?rows.map(function(p){
+      var idx=PLAYERS.indexOf(p), dl=p.delay>60?"warn":"ok";
+      return '<tr data-idx="'+idx+'" style="cursor:pointer"><td class="name">'+esc(p.chr)+'</td>'+
+        '<td class="num">'+p.lv+'</td><td><span class="job">'+p.job+'</span></td><td>'+esc(p.guild)+
+        '</td><td>'+esc(p.map)+'</td><td class="num">'+p.coord+'</td>'+
+        '<td><span class="state '+dl+'">'+p.delay+'ms</span></td><td class="num">'+fmtMin(p.min)+'</td>'+
+        '<td><button class="btn btn-ghost btn-sm" data-kick="'+idx+'">踢</td></tr>';
+    }).join(""):'<tr><td colspan="9"><div class="empty">没有匹配的角色</div></td></tr>';
+  }
+  function openDrawer(p){
+    state.drawing=p;
+    $("#drTitle").textContent=p.chr;
+    $("#drBody").innerHTML=
+      '<dl class="kv"><dt>等级</dt><dd>'+p.lv+' · '+p.job+'</dd>'+
+      '<dt>行会</dt><dd>'+esc(p.guild)+'</dd>'+
+      '<dt>位置</dt><dd>'+esc(p.map)+' ('+p.coord+')</dd>'+
+      '<dt>IP</dt><dd>'+esc(p.ip)+'</dd>'+
+      '<dt>延迟</dt><dd>'+p.delay+' ms</dd>'+
+      '<dt>在线</dt><dd>'+fmtMin(p.min)+'</dd>'+
+      '<dt>HP/MP</dt><dd>'+p.hp+' / '+p.mp+'</dd></dl>'+
+      '<div class="eq"><div><b>武器</b>裁决之杖</div><div><b>衣服</b>天魔神甲</div><div><b>头盔</b>圣战头盔</div>'+
+      '<div><b>项链</b>力量项链</div><div><b>手镯</b>骑士手镯</div><div><b>戒指</b>复活戒指</div></div>'+
+      '<div class="actions"><button class="btn btn-danger" data-kick="'+PLAYERS.indexOf(p)+'">踢下线</button>'+
+      '<button class="btn" data-banacc="'+esc(p.ip)+'">加入 IP 黑名单</button></div>';
+    $("#drawer").setAttribute("data-on","1"); $("#scrim2").setAttribute("data-on","1");
+  }
+  function closeDrawer(){ $("#drawer").removeAttribute("data-on"); $("#scrim2").removeAttribute("data-on"); state.drawing=null; }
+
+  /* ===== 封禁 / IP ===== */
+  function renderBans(){
+    $("#banBody").innerHTML=DATA.bans.length?DATA.bans.map(function(b,i){
+      return '<tr><td class="mono">'+esc(b.acc)+'</td><td>'+esc(b.chr||"—")+'</td><td>'+esc(b.why)+
+        '</td><td class="num">'+esc(b.until)+'</td><td><button class="btn btn-ghost btn-sm" data-unban="'+i+'">解封</button></td></tr>';
+    }).join(""):'<tr><td colspan="5"><div class="empty">当前没有生效的封禁</div></td></tr>';
+    $("#banTag").textContent=DATA.bans.length+" 条生效";
+  }
+  function renderIps(){
+    $("#ipList").innerHTML=DATA.ips.length?DATA.ips.map(function(ip,i){
+      return '<span class="ip">'+esc(ip)+'<button data-ipdel="'+i+'" aria-label="移除">×</button></span>';
+    }).join(""):'<span class="hint">暂无 IP 黑名单</span>';
+  }
+
+  /* ===== 商店 / 行会 ===== */
+  function renderShops(){
+    $("#shopBody").innerHTML=DATA.shops.map(function(s,i){
+      var st=s.ok<s.g?'<span class="state warn"><span class="dot warn"></span>缺货</span>':'<span class="state ok"><span class="dot"></span>正常</span>';
+      return '<tr><td class="name">'+esc(s.n)+'</td><td>'+esc(s.p)+'</td><td>'+esc(s.np)+'</td>'+
+        '<td class="num">'+s.g+'</td><td class="num">'+s.ok+'</td><td>'+st+'</td>'+
+        '<td><button class="btn btn-ghost btn-sm" data-reload="商人货单" data-shop="'+i+'">补货</button></td></tr>';
+    }).join("");
+    $("#shopTag").textContent=DATA.shops.length+" 家";
+  }
+  function renderGuilds(){
+    $("#guildBody").innerHTML=DATA.guilds.map(function(g,i){
+      var cls=g.st==="宣战中"?"warn":(g.st==="守城中"?"slate":"ok");
+      return '<tr><td class="name">'+esc(g.n)+'</td><td>'+esc(g.m)+'</td><td class="num">'+g.c+'</td>'+
+        '<td class="num">'+g.lv+'</td><td><span class="state '+cls+'"><span class="dot '+cls+'"></span>'+g.st+'</span></td>'+
+        '<td><button class="btn btn-ghost btn-sm" data-guild="'+i+'">详情</button></td></tr>';
+    }).join("");
+    $("#guildTag").textContent=DATA.guilds.length+" 个";
+  }
+
+  /* ===== 系统 ===== */
+  function renderParams(){
+    $("#paramBody").innerHTML=DATA.params.map(function(p){
+      return '<tr><td>'+esc(p[0])+'</td><td class="num">'+esc(p[1])+'</td></tr>';
+    }).join("");
+  }
+  function renderBackups(){
+    $("#bakBody").innerHTML=DATA.backups.map(function(b,i){
+      return '<tr><td class="num">'+esc(b.t)+'</td><td class="num">'+esc(b.s)+'</td><td class="acc">'+esc(b.f)+'</td>'+
+        '<td><button class="btn btn-ghost btn-sm" data-bakdl="'+i+'">下载</button></td></tr>';
+    }).join("");
+    $("#bakTag").textContent=DATA.backups.length+" 份";
+  }
+  function renderAudit(){
+    $("#auditBox").innerHTML=DATA.audit.map(function(a){
+      return '<div class="logrow"><span class="t">'+a.t+'</span><span class="lv i">操作</span>'+
+        '<span class="msg">'+esc(a.a)+' · '+esc(a.r)+'</span></div>';
+    }).join("");
+  }
+
+  /* ===== 热载任务 ===== */
+  function renderTasks(){
+    $("#taskList").innerHTML=DATA.tasks.map(function(t,i){
+      return '<div class="task" data-task="'+i+'"><div><b>'+esc(t.n)+'</b><small>'+esc(t.s)+'</small></div>'+
+        '<button class="btn btn-sm" data-task-go="'+i+'">重载</button>'+
+        '<div class="tprog" data-bar="'+i+'"><i></i></div></div>';
+    }).join("");
+  }
+
+  /* ===== 视图切换 ===== */
+  function go(v){
+    state.view=v;
+    $$("section.view").forEach(function(s){ s.setAttribute("data-on", s.id==="v-"+v?"1":"0"); });
+    $$(".nav button[data-go]").forEach(function(b){ b.setAttribute("aria-current", b.getAttribute("data-go")===v?"true":"false"); });
+    try{ history.replaceState(null,"","#/"+v); }catch(e){}
+    if(v==="logs") renderLogs();
+    if(v==="players") renderPlayers();
+  }
+
+  /* ===== 绑定 ===== */
+  $$("[data-go]").forEach(function(b){ b.addEventListener("click", function(){ go(b.getAttribute("data-go")); }); });
+
+  $("#pSearch").addEventListener("input", function(e){ state.pQ=e.target.value; renderPlayers(); });
+  $$("#jobChips .chip").forEach(function(c){
+    c.addEventListener("click", function(){
+      state.pJob=c.getAttribute("data-job");
+      $$("#jobChips .chip").forEach(function(x){ x.setAttribute("aria-pressed", x===c?"true":"false"); });
+      renderPlayers();
+    });
+  });
+  $("#pSort").addEventListener("change", function(e){ state.pSort=e.target.value; renderPlayers(); });
+
+  $$("#levelChips .chip").forEach(function(c){
+    c.addEventListener("click", function(){
+      state.lv=c.getAttribute("data-lv");
+      $$("#levelChips .chip").forEach(function(x){ x.setAttribute("aria-pressed", x===c?"true":"false"); });
+      renderLogs();
+    });
+  });
+  $("#srcSel").addEventListener("change", function(e){ state.src=e.target.value; renderLogs(); });
+  $("#logSearch").addEventListener("input", function(e){ state.lq=e.target.value; renderLogs(); });
+  $("#logPause").addEventListener("click", function(){
+    state.paused=!state.paused;
+    $("#logPause").textContent=state.paused?"继续":"暂停";
+    $("#logPause").className="btn btn-sm"+(state.paused?" btn-primary":"");
+    toast(state.paused?"已暂停推流":"已恢复推流");
+  });
+  $("#logClear").addEventListener("click", function(){
+    state.logs=[]; renderLogs(); renderPreview(); toast("当前视图日志已清空");
+  });
+  $("#logDl").addEventListener("click", function(){
+    var rows=filtered(), txt=rows.map(function(l){ return (l.t||"")+" ["+(l.lv==="e"?"错误":l.lv==="w"?"警告":"信息")+"] "+l.src+"  "+l.msg.replace(/<[^>]+>/g,""); }).join("\r\n");
+    if(!rows.length){ toast("没有可导出的内容","err"); return; }
+    var b=new Blob([txt],{type:"text/plain;charset=utf-8"}), a=document.createElement("a");
+    a.href=URL.createObjectURL(b); a.download="mir2-log-"+Date.now()+".txt"; a.click();
+    URL.revokeObjectURL(a.href); toast("已导出 "+rows.length+" 条");
+  });
+
+  $("#annSend").addEventListener("click", function(){
+    var t=$("#annTitle").value.trim(), b=$("#annBody").value.trim(), sc=$("#annScope").value;
+    if(!t||!b){ toast("标题和内容都不能为空","err"); return; }
+    $("#annTitle").value=""; $("#annBody").value="";
+    pushLog("i","Admin","全服公告（"+sc+"）："+t); audit("发送公告 "+t);
+    toast("公告已发送："+t);
+  });
+
+  $("#banDo").addEventListener("click", function(){
+    var a=$("#banAcc").value.trim(), c=$("#banChr").value.trim(), w=$("#banWhy").value.trim()||"未填原因", d=$("#banDur").value;
+    if(!a){ toast("请先填账号","err"); return; }
+    DATA.bans.unshift({acc:a,chr:c,why:w,until:d}); $("#banAcc").value=""; $("#banChr").value=""; $("#banWhy").value="";
+    renderBans(); pushLog("w","Admin","封禁账号 "+a+"（"+d+"）"); audit("封禁 "+a);
+    toast("已封禁："+a,"warn");
+  });
+
+  $("#ipInput").addEventListener("keydown", function(e){
+    if(e.key!=="Enter") return;
+    var ip=e.target.value.trim();
+    if(!ip){ return; }
+    if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){ toast("IP 格式不对","err"); return; }
+    if(DATA.ips.indexOf(ip)>=0){ toast("该 IP 已在名单里","warn"); return; }
+    DATA.ips.push(ip); e.target.value=""; renderIps(); pushLog("w","Admin","加入 IP 黑名单 "+ip); audit("IP 黑名单 +"+ip);
+    toast("已加入："+ip,"warn");
+  });
+
+  $('#drawer').addEventListener("click", function(e){
+    var t=e.target.closest?e.target.closest("[data-kick],[data-banacc]"):null;
+    if(!t) return;
+    if(t.hasAttribute("data-banacc")){
+      var ip=t.getAttribute("data-banacc");
+      DATA.ips.push(ip); renderIps(); audit("IP 黑名单 +"+ip); toast("已加入 IP 黑名单："+ip,"warn"); return;
+    }
+  });
+
+  document.addEventListener("click", function(e){
+    var t=e.target.closest?e.target.closest("[data-kick],[data-unban],[data-proc],[data-reload],[data-backup],[data-bakdl],[data-ipdel],[data-guild],[data-task-go]"):null;
+    if(!t) return;
+
+    if(t.hasAttribute("data-kick")){
+      var idx=+t.getAttribute("data-kick"), p=PLAYERS[idx];
+      if(!p) return;
+      confirmDlg({title:"踢角色下线",desc:"断开「"+p.chr+"」的连接，角色原地存档后退出。",okText:"踢下线",danger:true,
+        onOk:function(){
+          PLAYERS.splice(idx,1);
+          $("#sOnline").innerHTML=PLAYERS.length+"<small>/120</small>";
+          $("#kOnline").textContent=PLAYERS.length;
+          renderPlayers(); renderMaps(); closeDrawer();
+          pushLog("w","Admin","踢角色下线："+p.chr); audit("踢下线 "+p.chr); toast("已踢下线："+p.chr,"warn");
+        }});
+      return;
+    }
+    if(t.hasAttribute("data-unban")){
+      var b=DATA.bans[+t.getAttribute("data-unban")];
+      confirmDlg({title:"解除封禁",desc:"恢复账号「"+b.acc+"」的登录权限。",onOk:function(){
+        DATA.bans.splice(DATA.bans.indexOf(b),1); renderBans();
+        pushLog("i","Admin","解封账号："+b.acc); audit("解封 "+b.acc); toast("已解封："+b.acc);
+      }});
+      return;
+    }
+    if(t.hasAttribute("data-proc")){
+      var pr=DATA.procs[+t.getAttribute("data-proc")];
+      confirmDlg({title:"重启进程",desc:"重启「"+pr.name+"」会短暂断开其上的连接。",okText:"重启",danger:true,onOk:function(){
+        pr.st="restart"; renderProcs(); audit("重启 "+pr.name);
+        pushLog("w","Admin","重启进程 "+pr.name);
+        setTimeout(function(){ pr.st="ok"; renderProcs(); toast(pr.name+" 已恢复运行"); },1800);
+      }});
+      return;
+    }
+    if(t.hasAttribute("data-reload")){
+      var label=t.getAttribute("data-reload");
+      confirmDlg({title:"重载 "+label,desc:"重载期间 tick 暂停，已在线角色不受影响。",okText:"立即重载",onOk:function(){
+        pushLog("i","Admin","重载完成："+label); audit("热载 "+label); toast("已重载："+label);
+        if(t.hasAttribute("data-shop")){
+          var s=DATA.shops[+t.getAttribute("data-shop")]; s.ok=s.g; renderShops(); toast(s.n+" 货架已补齐");
+        }
+      }});
+      return;
+    }
+    if(t.hasAttribute("data-task-go")){
+      var ti=+t.getAttribute("data-task-go"), task=DATA.tasks[ti];
+      var bar=document.querySelector('[data-bar="'+ti+'"]'), fill=bar.firstElementChild;
+      if(bar.classList.contains("on")) return;
+      bar.classList.add("on"); fill.style.width="0%";
+      var iv=setInterval(function(){
+        var w=parseFloat(fill.style.width)||0; w=Math.min(100,w+Math.random()*18+6); fill.style.width=w+"%";
+        if(w>=100){ clearInterval(iv); setTimeout(function(){ bar.classList.remove("on"); fill.style.width="0%"; },600); }
+      },160);
+      pushLog("i","Admin","开始热载："+task.n); audit("热载 "+task.n);
+      setTimeout(function(){ toast("已热载："+task.n); },1900);
+      return;
+    }
+    if(t.hasAttribute("data-backup")){
+      confirmDlg({title:"立即备份",desc:"备份会把数据目录打包到备份盘，期间服务不中断。",okText:"开始备份",onOk:function(){
+        var t2=nowStr().slice(0,5), f="mirserver_20261112_"+pad(new Date().getHours())+pad(new Date().getMinutes())+".tar.gz";
+        DATA.backups.unshift({t:t2,s:"1.8 GB",f:f}); renderBackups();
+        pushLog("i","Admin","备份完成 "+f); audit("备份 "+f); toast("备份完成："+f);
+      }});
+      return;
+    }
+    if(t.hasAttribute("data-bakdl")){
+      var bk=DATA.backups[+t.getAttribute("data-bakdl")];
+      var blob=new Blob(["MIR2 BACKUP PLACEHOLDER\n"+bk.f],{type:"text/plain;charset=utf-8"}), a=document.createElement("a");
+      a.href=URL.createObjectURL(blob); a.download=bk.f+".txt"; a.click(); URL.revokeObjectURL(a.href);
+      toast("演示：已生成下载占位 "+bk.f);
+      return;
+    }
+    if(t.hasAttribute("data-ipdel")){
+      var ip=DATA.ips[+t.getAttribute("data-ipdel")];
+      DATA.ips.splice(+t.getAttribute("data-ipdel"),1); renderIps(); audit("IP 黑名单 -"+ip); toast("已移除："+ip);
+      return;
+    }
+    if(t.hasAttribute("data-guild")){
+      var g=DATA.guilds[+t.getAttribute("data-guild")];
+      confirmDlg({title:"行会："+g.n,desc:"会长 "+g.m+" · 成员 "+g.c+" · 等级 "+g.lv+" · "+g.st+"。完整成员表由 /api/guilds 返回。",okText:"知道了",onOk:function(){}});
+      return;
+    }
+  });
+
+  $("#pBody").addEventListener("click", function(e){
+    if(e.target.closest("[data-kick]")) return;
+    var tr=e.target.closest("tr[data-idx]");
+    if(!tr) return;
+    openDrawer(PLAYERS[+tr.getAttribute("data-idx")]);
+  });
+  $("#drClose").addEventListener("click", closeDrawer);
+  $("#scrim2").addEventListener("click", closeDrawer);
+
+  $("#dlgOk").addEventListener("click", function(){ var fn=pending; closeDlg(); if(fn) fn(); });
+  $("#dlgCancel").addEventListener("click", closeDlg);
+  $("#scrim").addEventListener("click", function(e){ if(e.target===$("#scrim")) closeDlg(); });
+  document.addEventListener("keydown", function(e){
+    if(e.key!=="Escape") return;
+    if($("#scrim").getAttribute("data-on")==="1"){ closeDlg(); return; }
+    if($("#drawer").getAttribute("data-on")==="1") closeDrawer();
+  });
+
+  /* ===== 时钟与推流 ===== */
+  setInterval(function(){ $("#clock").textContent=nowStr(); },1000);
+  $("#clock").textContent=nowStr();
+  var FEED=[
+    ["i","TMerchant","比奇城 屠夫 货架刷新，补货 3 类"],
+    ["i","UserEngine","角色进入地图：比奇省 (330, 271)"],
+    ["w","Guild","行会公告超 200 字，已截断"],
+    ["e","RunGate","客户端 12 秒无心跳，准备断开"],
+    ["i","M2Server","tick 均值 4.8 ms，最大 11 ms"],
+    ["i","TItemMgr","物品价格浮动刷新完成"],
+    ["w","DBServer","角色存档写入 38 ms，超阈值 30 ms"],
+    ["i","Gate","LoginGate 新连接：203.0.113.10"]
+  ];
+  var fi=0;
+  setInterval(function(){
+    if(state.paused) return;
+    var f=FEED[fi%FEED.length]; fi++;
+    pushLog(f[0],f[1],f[2]);
+    if(state.view==="logs") renderLogs();
+  },2600);
+
+  renderCharts(); renderGauges(); renderMaps(); renderProcs(); renderPreview();
+  renderPlayers(); renderBans(); renderIps(); renderShops(); renderGuilds();
+  renderParams(); renderBackups(); renderAudit(); renderTasks(); renderLogs();
+  var v=(location.hash.replace("#/","")||"overview");
+  if(!document.getElementById("v-"+v)) v="overview";
+  go(v);
+})();
+</script>
+</body>
+</html>

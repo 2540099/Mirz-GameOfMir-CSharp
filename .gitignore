@@ -1,0 +1,51 @@
+# 构建产物
+bin/
+obj/
+Release/
+exe_temp/
+*.dll
+*.pdb
+*.exe
+*.ilk
+*.exp
+*.lib
+
+# 运行时与日志
+*.log
+*.suo
+*.user
+.vs/
+*.tmp
+~$*
+
+# 游戏资产（版权与体积原因，绝不入库）
+*.wil
+*.wix
+*.wzl
+*.mtex
+*.fire
+*.m2map
+*.map
+*.pak
+*.zlib
+*.mp3
+*.wav
+*.ttf
+*.otf
+Data/
+Map/
+!Content/Fonts/README.txt
+
+# 密钥与本地配置
+firekeyring.json
+*.key
+*.pem
+*.pfx
+appsettings.local.*
+!appsettings.example.*
+
+# 打包与临时
+*.rar
+*.zip
+*.7z
+_*备份*/

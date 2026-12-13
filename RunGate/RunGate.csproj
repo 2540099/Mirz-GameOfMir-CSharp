@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ApplicationIcon>Icon.ico</ApplicationIcon>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>RunGate</AssemblyName>
+    <RootNamespace>RunGate</RootNamespace>
+    <!-- 与原 Delphi 7 程序一致：32 位进程（Socket 句柄按 32 位整型写入协议头 SNumber） -->
+    <PlatformTarget>x86</PlatformTarget>
+    <NoWarn>CS0168;CS0169;CS0219;CS0414;CS0649</NoWarn>
+  </PropertyGroup>
+
+  <!-- 运行期配置文件：与原程序一样放在程序目录（原代码用的是 .\mirgate.ini 与 !Abuse.txt） -->
+  <ItemGroup>
+    <None Update="mirgate.ini" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="!abuse.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

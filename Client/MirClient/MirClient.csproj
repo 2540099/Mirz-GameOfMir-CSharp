@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <!--
+      TFM 带 -windows 是 UseWindowsForms 的硬性要求（NETSDK1136）。
+      为了不让产物目录从 bin\Debug\net9.0 变成 bin\Debug\net9.0-windows，
+      下面显式把 OutputPath 固定回原路径，并关掉 TFM 后缀。
+    -->
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <RollForward>Major</RollForward>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <TieredCompilation>false</TieredCompilation>
+    <!--
+      A 方案：自包含单文件发布（客户机无需安装 .NET 9 运行时）。
+      只在 publish 阶段生效，不写 RuntimeIdentifier / SelfContained，
+      以免改变日常 dotnet build 的输出目录；这两个参数由 publish.ps1 传入。
+        dotnet publish -c Release -r win-x64 -p:SelfContained=true
+      产物：MirClient.exe（约 36.8MB）+ SDL2.dll + openal.dll。
+      注意 SDL2/openal 必须物理存在于 exe 同目录：
+      MonoGame 3.8 的 FuncLoader.LoadLibraryExt 只查 exe 目录与 runtimes/<rid>/native/，
+      而单文件模式把原生库解压到临时目录，它查不到，所以由 publish.ps1 从
+      bin\Release\net9.0\win-x64\runtimes\win-x64\native\ 显式复制到发布目录。
+    -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Icon.ico</ApplicationIcon>
+    <!--
+      行会「编辑公告 / 编辑封号」要一个真 Windows 多行文本框（对齐台湾 VCL TMemo）：
+      MonoGame DesktopGL 是 SDL 窗口，没有 WinForms 宿主，所以用 MemoOverlay 把无边框 Form
+      用 WS_CHILD 挂到 SDL 主窗口上。启用 UseWindowsForms 才能引用 System.Windows.Forms。
+      代价：单文件发布体积增加（Microsoft.WindowsDesktop.App 里的 WinForms 部分）。
+    -->
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <OutputPath>bin\Debug\net9.0\</OutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <OutputPath>bin\Release\net9.0\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Icon.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Icon.ico">
+      <LogicalName>Icon.ico</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FontStashSharp.MonoGame" Version="1.6.2" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
+    <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.*" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="9.0.0" />
+  </ItemGroup>
+</Project>
