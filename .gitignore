@@ -22,8 +22,6 @@ exe_temp/
 *.wil
 *.wix
 *.wzl
-*.mtex
-*.fire
 *.m2map
 *.map
 *.pak
@@ -37,7 +35,6 @@ Map/
 !Content/Fonts/README.txt
 
 # 密钥与本地配置
-firekeyring.json
 *.key
 *.pem
 *.pfx
